@@ -62,6 +62,12 @@ async def ingest_company(ctx: dict, company_id: str, company_name: str, domain: 
             logger.warning("No chunks produced for company %s", company_name)
             async with async_session() as db:
                 await db.execute(update(Company).where(Company.id == uuid.UUID(company_id)).values(status="no_data"))
+                await db.execute(
+                    update(WatchlistEntry)
+                    .where(WatchlistEntry.company_id == uuid.UUID(company_id))
+                    .where(WatchlistEntry.status == "pending")
+                    .values(status="no_data")
+                )
                 await db.commit()
             return "no_data"
 
@@ -120,6 +126,12 @@ async def ingest_company(ctx: dict, company_id: str, company_name: str, domain: 
         logger.exception("Ingestion failed for company %s: %s", company_name, exc)
         async with async_session() as db:
             await db.execute(update(Company).where(Company.id == uuid.UUID(company_id)).values(status="error"))
+            await db.execute(
+                update(WatchlistEntry)
+                .where(WatchlistEntry.company_id == uuid.UUID(company_id))
+                .where(WatchlistEntry.status == "pending")
+                .values(status="error")
+            )
             await db.commit()
         return f"error:{exc}"
 

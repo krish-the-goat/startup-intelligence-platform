@@ -45,25 +45,16 @@ async def add_company(
     current_user: User = Depends(get_current_user),
 ):
     # Check company quota
-    r = aioredis.from_url(settings.REDIS_URL)
-    try:
-        # Count existing watchlist entries
+    if current_user.plan != "pro":
         count_result = await db.execute(
             select(func.count()).select_from(WatchlistEntry).where(WatchlistEntry.user_id == current_user.id)
         )
         current_count = count_result.scalar() or 0
-        await r.set(f"company_count:{current_user.id}", str(current_count))
-
-        allowed = await check_company_quota(
-            r, str(current_user.id), current_user.plan, settings.FREE_TIER_COMPANY_LIMIT
-        )
-        if not allowed:
+        if current_count >= settings.FREE_TIER_COMPANY_LIMIT:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Company watchlist limit reached. Upgrade to Pro.",
             )
-    finally:
-        await r.aclose()
 
     # Find or create company
     company: Company | None = None
@@ -109,12 +100,7 @@ async def add_company(
     db.add(entry)
     await db.flush()
 
-    # Update company count in Redis
-    r = aioredis.from_url(settings.REDIS_URL)
-    try:
-        await r.incr(f"company_count:{current_user.id}")
-    finally:
-        await r.aclose()
+    # No longer using Redis to store company count
 
     return {
         "id": str(entry.id),
@@ -142,15 +128,10 @@ async def remove_from_watchlist(
         raise HTTPException(status_code=404, detail="Watchlist entry not found")
     await db.delete(entry)
 
-    # Decrement company count in Redis
-    r = aioredis.from_url(settings.REDIS_URL)
-    try:
-        await r.decr(f"company_count:{current_user.id}")
-    finally:
-        await r.aclose()
+    # No longer using Redis to store company count
 
 
-@router.get("/", response_model=list[WatchlistItemResponse])
+@router.get("", response_model=list[WatchlistItemResponse])
 async def list_watchlist(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

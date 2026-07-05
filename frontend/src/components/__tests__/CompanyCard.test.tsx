@@ -12,6 +12,7 @@ describe('CompanyCard', () => {
     };
     render(
       <BrowserRouter>
+        {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
         <CompanyCard entry={entry as any} onDelete={vi.fn()} />
       </BrowserRouter>
     );

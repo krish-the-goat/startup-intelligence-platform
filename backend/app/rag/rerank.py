@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 from sentence_transformers import CrossEncoder
 
@@ -15,12 +16,15 @@ class RerankerService:
     def __init__(self, model_name: str = settings.RERANKER_MODEL):
         self._model_name = model_name
         self._model: CrossEncoder | None = None
+        self._lock = threading.Lock()
 
     def _load_model(self) -> CrossEncoder:
         if self._model is None:
-            logger.info("Loading reranker model: %s", self._model_name)
-            self._model = CrossEncoder(self._model_name)
-            logger.info("Reranker model loaded successfully")
+            with self._lock:
+                if self._model is None:
+                    logger.info("Loading reranker model: %s", self._model_name)
+                    self._model = CrossEncoder(self._model_name)
+                    logger.info("Reranker model loaded successfully")
         return self._model
 
     def rerank(self, query: str, chunks: list[dict], top_k: int = 8) -> list[dict]:

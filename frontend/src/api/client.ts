@@ -52,13 +52,37 @@ export async function getMe(): Promise<User> {
 
 // ─── Watchlist ──────────────────────────────────────────
 export async function getWatchlist(): Promise<WatchlistEntry[]> {
-  const { data } = await api.get<WatchlistEntry[]>('/watchlist');
-  return data;
+  const { data } = await api.get<unknown[]>('/watchlist');
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return data.map((item: any) => ({
+    id: item.id,
+    added_at: item.created_at,
+    company: {
+      id: item.company_id,
+      name: item.company_name,
+      domain: item.company_domain,
+      status: item.status,
+      sources: [],
+      added_at: item.created_at,
+    },
+  }));
 }
 
 export async function addCompany(name: string, domain: string): Promise<WatchlistEntry> {
-  const { data } = await api.post<WatchlistEntry>('/watchlist', { name, domain });
-  return data;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data } = await api.post<any>('/watchlist/add', { name, domain });
+  return {
+    id: data.id,
+    added_at: new Date().toISOString(),
+    company: {
+      id: data.company_id,
+      name: data.company_name,
+      domain: data.company_domain,
+      status: data.status,
+      sources: [],
+      added_at: new Date().toISOString(),
+    },
+  };
 }
 
 export async function removeFromWatchlist(entryId: string): Promise<void> {
@@ -66,7 +90,7 @@ export async function removeFromWatchlist(entryId: string): Promise<void> {
 }
 
 export async function getCompanyStatus(companyId: string): Promise<Company> {
-  const { data } = await api.get<Company>(`/companies/${companyId}`);
+  const { data } = await api.get<Company>(`/company/${companyId}/status`);
   return data;
 }
 

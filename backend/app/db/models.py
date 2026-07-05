@@ -62,6 +62,9 @@ class Company(Base):
     domain: Mapped[str | None] = mapped_column(String(300), nullable=True, unique=True, index=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="pending", server_default="pending")
+    summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    industry: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    funding_stage: Mapped[str | None] = mapped_column(String(100), nullable=True)
     last_scraped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, server_default=func.now())
 

@@ -1,4 +1,5 @@
 fastapi[all]>=0.115.0
+email-validator
 uvicorn[standard]
 sqlalchemy[asyncio]>=2.0
 asyncpg
@@ -8,7 +9,7 @@ pydantic-settings
 python-jose[cryptography]
 passlib[bcrypt]
 httpx
-redis>=5.0
+redis>=5.0,<6.0
 arq
 sentence-transformers
 beautifulsoup4

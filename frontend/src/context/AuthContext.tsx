@@ -38,9 +38,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     api
       .getMe()
       .then(setUser)
-      .catch(() => {
-        localStorage.removeItem('auth_token');
-        setToken(null);
+      .catch((error) => {
+        // Only log out if it's a true authentication failure
+        if (error.response?.status === 401 || error.response?.status === 403) {
+          localStorage.removeItem('auth_token');
+          setToken(null);
+        } else {
+          // It's a network error or server error, don't clear the token!
+          console.error("Failed to fetch user profile, but token might still be valid", error);
+        }
       })
       .finally(() => setIsLoading(false));
   }, [token]);
@@ -49,14 +55,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const response = await api.login(email, password);
     localStorage.setItem('auth_token', response.access_token);
     setToken(response.access_token);
-    setUser(response.user);
+    // Fetch the user details immediately using the new token
+    const userData = await api.getMe();
+    setUser(userData);
   }, []);
 
   const signup = useCallback(async (email: string, password: string) => {
     const response = await api.signup(email, password);
     localStorage.setItem('auth_token', response.access_token);
     setToken(response.access_token);
-    setUser(response.user);
+    // Fetch the user details immediately using the new token
+    const userData = await api.getMe();
+    setUser(userData);
   }, []);
 
   const logout = useCallback(() => {
@@ -82,6 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth(): AuthContextValue {
   const ctx = useContext(AuthContext);
   if (!ctx) {

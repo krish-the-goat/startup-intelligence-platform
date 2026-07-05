@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 
 import structlog
@@ -10,6 +11,8 @@ from fastapi.responses import ORJSONResponse
 
 from app.api import auth, billing, company, query, watchlist
 from app.core.config import settings
+from app.rag.embed import embedding_service
+from app.rag.rerank import reranker_service
 
 structlog.configure(
     processors=[
@@ -24,6 +27,14 @@ logger = structlog.get_logger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logger.info("Starting up Startup Research Intelligence Tool API")
+    
+    def preload_models():
+        logger.info("Preloading AI models...")
+        embedding_service.preload()
+        reranker_service.preload()
+        logger.info("AI models preloaded successfully")
+        
+    asyncio.create_task(asyncio.to_thread(preload_models))
     yield
     logger.info("Shutting down API")
 

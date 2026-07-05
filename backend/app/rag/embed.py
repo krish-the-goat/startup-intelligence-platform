@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import threading
 
 from sentence_transformers import SentenceTransformer
 
@@ -15,12 +16,15 @@ class EmbeddingService:
     def __init__(self, model_name: str = settings.EMBEDDING_MODEL):
         self._model_name = model_name
         self._model: SentenceTransformer | None = None
+        self._lock = threading.Lock()
 
     def _load_model(self) -> SentenceTransformer:
         if self._model is None:
-            logger.info("Loading embedding model: %s", self._model_name)
-            self._model = SentenceTransformer(self._model_name)
-            logger.info("Embedding model loaded successfully")
+            with self._lock:
+                if self._model is None:
+                    logger.info("Loading embedding model: %s", self._model_name)
+                    self._model = SentenceTransformer(self._model_name)
+                    logger.info("Embedding model loaded successfully")
         return self._model
 
     def embed_texts(self, texts: list[str]) -> list[list[float]]:

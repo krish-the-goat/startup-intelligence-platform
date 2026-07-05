@@ -31,12 +31,12 @@ async def hybrid_search(
             url,
             source,
             chunk_index,
-            1 - (embedding <=> :vector::vector) AS vector_score,
-            ROW_NUMBER() OVER (ORDER BY embedding <=> :vector::vector) AS vector_rank
+            1 - (embedding <=> CAST(:vector AS vector)) AS vector_score,
+            ROW_NUMBER() OVER (ORDER BY embedding <=> CAST(:vector AS vector)) AS vector_rank
         FROM doc_chunks
         WHERE company_id = :company_id
           AND embedding IS NOT NULL
-        ORDER BY embedding <=> :vector::vector
+        ORDER BY embedding <=> CAST(:vector AS vector)
         LIMIT :search_limit
     ),
     bm25_search AS (

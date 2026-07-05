@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 import uuid
 
@@ -14,7 +15,7 @@ from sse_starlette.sse import EventSourceResponse
 from app.core.config import settings
 from app.core.rate_limit import check_query_quota, increment_query_count
 from app.core.security import get_current_user
-from app.db.models import QueryLog, User, WatchlistEntry
+from app.db.models import Company, QueryLog, User, WatchlistEntry
 from app.db.session import async_session, get_db
 from app.rag.answer import agentic_answer_stream
 from app.rag.embed import embedding_service
@@ -56,6 +57,10 @@ async def ask(
     finally:
         await r.aclose()
 
+    # Get company name for contextual fallback queries
+    company_result = await db.execute(select(Company.name).where(Company.id == body.company_id))
+    company_name = company_result.scalar_one()
+
     # Embed query
     query_vector = await asyncio.to_thread(embedding_service.embed_query, body.question)
 
@@ -80,13 +85,18 @@ async def ask(
     start = time.perf_counter()
 
     async def event_generator():
+        # Emit sources first
+        sources_data = [{"title": c.get("title", "Unknown"), "url": c.get("url", ""), "snippet": str(c.get("content", ""))[:200]} for c in reranked]
+        yield json.dumps({"type": "sources", "sources": sources_data})
+
         full_answer: list[str] = []
-        async for event in agentic_answer_stream(body.question, reranked):
+        async for event in agentic_answer_stream(body.question, company_name, reranked):
             if event["event"] == "token":
                 full_answer.append(event["data"])
-            yield event
+            yield json.dumps(event)
+
         elapsed_ms = int((time.perf_counter() - start) * 1000)
-        yield {"event": "done", "data": f'{{"latency_ms": {elapsed_ms}}}'}
+        yield json.dumps({"event": "done", "data": f'{{"latency_ms": {elapsed_ms}}}'})
         # Persist answer in a fresh session
         async with async_session() as session:
             await session.execute(
